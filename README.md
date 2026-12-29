@@ -1,19 +1,33 @@
 # Does a reversal signal survive free data, real timing and trading costs?
 
-A price-reversal signal looked strong on a research platform. This project rebuilds it on free data and
-finds out what is left when it is tested the way it would have to be traded.
+On WorldQuant BRAIN, simulated on the 3,000 most liquid US stocks, this price-reversal signal has a Sharpe ratio of
+**3.61**. This project rebuilds it on free data and finds out what is left when it is tested the way it would have to
+be traded.
 
 **It isn't tradable.** Before costs the Sharpe ratio is 0.77 (95% interval 0.21 to 1.59). A trading cost of about
 one basis point removes all of it.
 
 | What was checked | Result (Jan 2015 to Dec 2026) |
 | --- | --- |
+| WorldQuant BRAIN, top 3,000 US stocks by liquidity (its own simulator, data and period) | Sharpe 3.61 |
 | Trade at the same close the signal uses (impossible) | Sharpe 1.26 |
 | Trade at the next open | Sharpe 0.77 |
 | ...in large / mid / small companies | 0.29 / -0.03 / 0.97 |
 | ...after 1 / 2 / 5 bps of cost | 0.03 / -0.71 / -2.93 |
 | Trade today's index members in the past (a common mistake) | 0.90 |
 | Slower trading, chosen on 2015-2020, after 2 bps | 0.55, then -0.07 from 2021 |
+
+### Why 3.61 there and 0.77 here?
+
+The formula is the same; the test is not. This project can't separate the causes, but these differ:
+
+- **Stocks.** BRAIN's 3,000 against at most 1,500 here. The signal works mainly in small companies, and this list has fewer.
+- **Data.** BRAIN has institutional data. Free data has gaps, and its opening and closing prices are less exact.
+- **Risk control.** Here the portfolio is neutral within sub-industries. BRAIN can also remove other risk factors, which
+  lowers volatility and raises the Sharpe ratio.
+- **Timing and period.** The two simulators may not trade at the same moment, or cover the same years.
+
+Neither figure includes trading costs, and costs are what decide it: turnover is about 60% a day.
 
 The reasoning and charts are in [the notebook](notebooks/illiquidity_reversal.ipynb).
 
