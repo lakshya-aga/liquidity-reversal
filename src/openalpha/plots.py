@@ -86,3 +86,39 @@ def heatmap(table: pd.DataFrame, title: str, note: str = "", mark: tuple | None 
     ax.set_ylabel(table.index.name or "", color=SOFT)
     ax.spines["bottom"].set_visible(False)
     return fig
+
+
+def density(x: pd.Series, y: pd.Series, title: str, note: str = "", xlabel: str = "", ylabel: str = "", span=(-1.5, 1.25),
+            mark: tuple[float, float, str] | None = None, size=(6.6, 5)):
+    """Thousands of points as shaded cells: darker = more of them."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    fig, ax = _axes(title, note, size)
+    ramp = LinearSegmentedColormap.from_list("blue", ["#dbe9fb", BLUE, "#123f73"])
+    cells = ax.hexbin(x, y, gridsize=44, extent=(*span, *span), mincnt=1, cmap=ramp, bins="log", linewidths=0.2)
+    ax.axhline(0, color=SOFT, linewidth=0.8)
+    ax.axvline(0, color=SOFT, linewidth=0.8)
+    if mark:
+        ax.plot(mark[0], mark[1], "o", color=ORANGE, markersize=9, markeredgecolor=SURFACE, markeredgewidth=2)
+        ax.annotate(mark[2], mark[:2], xytext=(0, 12), textcoords="offset points", ha="center", color=INK, fontsize=9.5)
+    ax.set_xlim(*span)
+    ax.set_ylim(*span)
+    ax.set_xlabel(xlabel, color=SOFT)
+    ax.set_ylabel(ylabel, color=SOFT)
+    bar = fig.colorbar(cells, ax=ax, shrink=0.7)
+    bar.outline.set_visible(False)
+    bar.ax.tick_params(colors=SOFT, length=0, labelsize=8.5)
+    bar.set_label("combinations", color=SOFT, fontsize=9)
+    return fig
+
+
+def histogram(values, title: str, note: str = "", xlabel: str = "", mark: tuple[float, str] | None = None, size=(8, 3.6)):
+    """How values are spread, with one of interest marked."""
+    fig, ax = _axes(title, note, size)
+    ax.hist(values, bins=28, color=BLUE, edgecolor=SURFACE, linewidth=1.2)
+    if mark:
+        ax.axvline(mark[0], color=ORANGE, linewidth=2)
+        ax.annotate(mark[1], (mark[0], 1), xycoords=("data", "axes fraction"), xytext=(-8, -12), textcoords="offset points",
+                    ha="right", color=INK, fontsize=9.5)
+    ax.set_xlabel(xlabel, color=SOFT)
+    return fig

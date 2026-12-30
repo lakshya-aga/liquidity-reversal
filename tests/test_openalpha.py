@@ -5,7 +5,7 @@ import pytest
 from openalpha import backtest as bt
 from openalpha import operators as op
 from openalpha.data import FIELDS, clean
-from openalpha.signal import signal
+from openalpha.signal import components, signal
 
 
 def frame(rows):
@@ -133,3 +133,44 @@ def test_variants_do_not_see_the_split(market):
     b, _ = variants(clean(changed, members), split=str(split.date()), start="2020-01-01")
     assert len(a) == 288 and a["first"].notna().any()
     pd.testing.assert_series_equal(a["first"], b["first"])
+
+
+SMALL = {"vol_days": (20,), "busy_level": (0.5,), "shock_days": (100,), "shock_level": (1.3,), "reversal_days": (3, 5),
+         "weight_a": (0.5,), "speed": (1.0, 0.25), "companies": ("all",)}
+
+
+def test_grid_matches_the_ordinary_backtest(market):
+    """The fast version must give what the plain one gives, costs included."""
+    from openalpha.experiments import ASSUMED_COST
+    from openalpha.gridsearch import part_a, part_b, search
+
+    bars, members = market
+    members["index"] = "S&P 400"
+    m = clean(bars, members)
+    pd.testing.assert_frame_equal(part_a(m, 20, .5), components(m)["A"])
+    pd.testing.assert_frame_equal(part_b(m, 100, 1.3, 3), components(m)["B"])
+    table, profits, dates = search(m, "2020-06-01", SMALL, workers=2)
+    assert len(table) == 2 * (2 + 1 + 2)
+    row = table.query("weight_a == 0 and reversal_days == 3 and speed == 1").index[0]
+    w = bt.to_weights(part_b(m, 100, 1.3, 3), members["subindustry"], 1).loc[dates[0]:]
+    r = bt.run(w, m)
+    plain = r.net(ASSUMED_COST["S&P 400"])
+    assert np.allclose(profits[row], plain.to_numpy(), atol=1e-6)
+
+
+def test_luck_and_walk_forward():
+    from openalpha.gridsearch import luck, sharpes, walk_forward
+
+    g = np.random.default_rng(0)
+    dates = pd.bdate_range("2015-01-01", "2020-12-31")
+    noise = g.normal(0, .01, (300, len(dates)))
+    best = np.nanmax(sharpes(noise))
+    assert 0.02 < (luck(noise) >= best).mean() < 0.98                 # noise looks like noise
+    real = noise.copy()
+    real[7] += .002
+    assert (luck(real) >= np.nanmax(sharpes(real))).mean() == 0        # a true effect stands out
+    daily, picks = walk_forward(real, dates)
+    assert (picks == 7).all() and daily.index[0].year == 2018
+    changed = real.copy()
+    changed[:, dates.year >= 2019] = g.normal(0, 1, (300, (dates.year >= 2019).sum()))
+    assert walk_forward(changed, dates)[1].loc[:2019].equals(picks.loc[:2019])       # picks see only the past
