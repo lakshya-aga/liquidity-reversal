@@ -16,18 +16,28 @@ one basis point removes all of it.
 | ...after 1 / 2 / 5 bps of cost | 0.03 / -0.71 / -2.93 |
 | Trade today's index members in the past (a common mistake) | 0.90 |
 | Slower trading, chosen on 2015-2020, after 2 bps | 0.55, then -0.07 from 2021 |
+| 288 other ways to trade it, after costs by company size: the 10 best on 2015-2020 | 0.75 on average, then -0.36 from 2021 |
 
 ### Why 3.61 there and 0.77 here?
 
-The formula is the same; the test is not. This project can't separate the causes, but these differ:
+The formula is the same; the test is not. Adding back what a simulator may assume, one step at a time:
 
-- **Stocks.** BRAIN's 3,000 against at most 1,500 here. The signal works mainly in small companies, and this list has fewer.
-- **Data.** BRAIN has institutional data. Free data has gaps, and its opening and closing prices are less exact.
-- **Risk control.** Here the portfolio is neutral within sub-industries. BRAIN can also remove other risk factors, which
-  lowers volatility and raises the Sharpe ratio.
-- **Timing and period.** The two simulators may not trade at the same moment, or cover the same years.
+| | Sharpe |
+| --- | --- |
+| Trading at the next open | 0.77 |
+| ...at the same close the signal uses | 1.26 |
+| ...with 20 common risk factors removed as well | 1.62 |
+| ...and by period: 2015-2018 / 2019-2022 / 2023-2026 | 3.01 / 1.29 / 1.57 |
 
-Neither figure includes trading costs, and costs are what decide it: turnover is about 60% a day.
+BRAIN also has twice as many stocks, more small ones, and better data, and the years its figure covers aren't known here. The
+formula was also picked as one of the best of thousands, which flatters any result. Neither 3.61 nor 0.77 includes
+trading costs, and with about 60% of the portfolio replaced every day, costs decide it.
+
+### Can it be made to pay?
+
+Not on its own. One family of variants did make money after costs in both periods: rare, extreme shocks in small companies. But
+75% of the profit of the version examined came from ten weeks around the Covid crash, and it buys exactly the kind of company whose
+failures are missing from free data.
 
 The reasoning and charts are in [the notebook](notebooks/illiquidity_reversal.ipynb).
 
@@ -63,6 +73,7 @@ Yahoo revises its data and index members change, so your numbers will differ a l
 | `src/openalpha/operators.py` | rolling and cross-sectional building blocks |
 | `src/openalpha/signal.py` | the signal |
 | `src/openalpha/backtest.py` | weights, execution timing, costs, statistics |
+| `src/openalpha/experiments.py` | removing risk factors, and the 288 variants |
 | `tests/` | includes a check that changing future prices never changes past positions |
 
 ```bash
@@ -75,7 +86,8 @@ Yahoo revises its data and index members change, so your numbers will differ a l
   looks better than it was.
 - **Index membership is partly known.** Joining dates come from Wikipedia and exist for 77% of the stocks; the rest are
   treated as members throughout. Sub-industries are today's, not those of the time.
-- **Costs are a flat rate.** Real spreads vary by stock and day, and shorting costs money too.
+- **Costs are assumptions:** a flat rate, or 2, 4 and 10 bps for large, mid-sized and small companies. Real spreads vary by stock
+  and day, and shorting costs money too.
 - **Not a clean out-of-sample test.** The signal was found by a search that probably saw much of the same period.
 
 ## Data

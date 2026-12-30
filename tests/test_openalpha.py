@@ -87,3 +87,49 @@ def test_stocks_are_not_traded_before_joining_and_bad_bars_go(market):
     assert not m.tradable["S1"].iloc[:100].any() and m.tradable["S1"].iloc[100:].all()
     assert np.isnan(m.close.iloc[50, 2]) and not m.tradable.iloc[50, 2]
     assert signal(m)["S1"].iloc[:100].isna().all()
+
+
+def test_factor_removal_is_clean_and_uses_only_the_past(market):
+    from openalpha.experiments import remove_factors
+
+    bars, members = market
+    m = clean(bars, members)
+    w = bt.to_weights(signal(m), members["subindustry"], 1)
+    out = remove_factors(w, m, count=3, lookback=100, refit=20)
+    pd.testing.assert_frame_equal(out.iloc[:100], w.iloc[:100])                 # nothing to estimate from yet
+    past = m.returns.where(m.tradable).fillna(0).clip(-.25, .25).iloc[100:200]
+    past = (past - past.mean()).to_numpy()
+    f = past.T @ np.linalg.eigh(past @ past.T)[1][:, -3:]
+    assert np.abs(out.iloc[200:220].to_numpy() @ (f / np.linalg.norm(f, axis=0))).max() < 1e-10
+    changed = {k: v.copy() for k, v in bars.items()}
+    for k in ("Open", "High", "Low", "Close", "Adj Close"):
+        changed[k].iloc[200:] *= np.linspace(1, 3, changed[k].shape[1])
+    m2 = clean(changed, members)
+    pd.testing.assert_frame_equal(out.iloc[:200], remove_factors(w, m2, count=3, lookback=100, refit=20).iloc[:200])
+
+
+def test_books_and_holding():
+    from openalpha.experiments import hold, tail_book
+
+    x = frame([list(range(50)), [np.nan] * 45 + list(range(5))])
+    b = tail_book(x, 0.1)
+    assert (b[0] > 0).sum() == 5 and (b[0] < 0).sum() == 5 and np.abs(b[0]).sum() == pytest.approx(1)
+    assert not b[1].any()                                                       # too few stocks that day
+    kept = hold(np.array([[1.0], [0], [0], [0]]), 3)
+    assert kept[:, 0].tolist() == pytest.approx([1 / 3, 1 / 3, 1 / 3, 0])
+
+
+def test_variants_do_not_see_the_split(market):
+    """The first period's results must not depend on what happens after it."""
+    from openalpha.experiments import variants
+
+    bars, members = market
+    members["index"] = "S&P 600"
+    split = bars["Close"].index[200]
+    a, _ = variants(clean(bars, members), split=str(split.date()), start="2020-01-01")
+    changed = {k: v.copy() for k, v in bars.items()}
+    for k in ("Open", "High", "Low", "Close", "Adj Close"):
+        changed[k].iloc[203:] *= np.linspace(1, 3, changed[k].shape[1])
+    b, _ = variants(clean(changed, members), split=str(split.date()), start="2020-01-01")
+    assert len(a) == 288 and a["first"].notna().any()
+    pd.testing.assert_series_equal(a["first"], b["first"])
